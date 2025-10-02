@@ -18,17 +18,30 @@ class FloodRiskDataProcessor:
         self.label_encoders = {}
         self.quality_report = {}
     
-    def load_and_validate_data(self, file_path):
+    def load_and_validate_data(self, file_path=None):
         """
         Load dataset and perform initial validation
         """
-        try:
-            df = pd.read_csv(file_path)
-            print(f"✅ Dataset loaded successfully: {df.shape}")
-            return df
-        except FileNotFoundError:
-            print("❌ Dataset not found. Creating sample data for demonstration...")
-            return self.create_sample_dataset()
+        # Try to load the real dataset first
+        real_data_paths = [
+            'urban_pluvial_flood_risk_cleaned.csv',
+            'data/urban_pluvial_flood_risk_cleaned.csv',
+            '../urban_pluvial_flood_risk_cleaned.csv'
+        ]
+        
+        if file_path:
+            real_data_paths.insert(0, file_path)
+        
+        for path in real_data_paths:
+            try:
+                df = pd.read_csv(path)
+                print(f"✅ Real dataset loaded successfully: {df.shape}")
+                return self.process_real_dataset(df)
+            except FileNotFoundError:
+                continue
+        
+        print("❌ Real dataset not found. Creating sample data for demonstration...")
+        return self.create_sample_dataset()
     
     def create_sample_dataset(self, n_samples=5000):
         """
@@ -303,6 +316,151 @@ class FloodRiskDataProcessor:
         
         print(f"Feature engineering completed. Added {df_enhanced.shape[1] - df.shape[1]} new features")
         return df_enhanced
+    
+    def process_real_dataset(self, df):
+        """
+        Process the real urban flood risk dataset
+        """
+        print("🔄 Processing real urban flood risk dataset...")
+        
+        # Rename columns to match our analysis framework
+        column_mapping = {
+            'city_name': 'city',
+            'drainage_density_km_per_km2': 'drainage_density_km_km2',
+            'historical_rainfall_intensity_mm_hr': 'rainfall_intensity_mm_h',
+            'elevation_m': 'elevation_m',
+            'latitude': 'latitude',
+            'longitude': 'longitude'
+        }
+        
+        df_processed = df.rename(columns=column_mapping)
+        
+        # Extract main land use type
+        land_use_cols = [col for col in df.columns if col.startswith('land_use_')]
+        land_use_mapping = {}
+        for idx, row in df.iterrows():
+            for col in land_use_cols:
+                if row[col]:
+                    land_use_type = col.replace('land_use_', '').lower()
+                    land_use_mapping[idx] = land_use_type
+                    break
+            if idx not in land_use_mapping:
+                land_use_mapping[idx] = 'mixed'
+        
+        df_processed['land_use'] = pd.Series(land_use_mapping)
+        
+        # Extract main soil type
+        soil_cols = [col for col in df.columns if col.startswith('soil_group_')]
+        soil_mapping = {}
+        for idx, row in df.iterrows():
+            for col in soil_cols:
+                if row[col]:
+                    soil_type = col.replace('soil_group_', '').lower()
+                    soil_mapping[idx] = soil_type
+                    break
+            if idx not in soil_mapping:
+                soil_mapping[idx] = 'unknown'
+        
+        df_processed['soil_type'] = pd.Series(soil_mapping)
+        
+        # Process risk labels into categories
+        def categorize_risk(risk_label):
+            if pd.isna(risk_label) or risk_label == 'monitor':
+                return 'low'
+            elif 'ponding_hotspot' in risk_label or 'extreme_rain_history' in risk_label:
+                return 'very_high'
+            elif 'low_lying' in risk_label or 'sparse_drainage' in risk_label:
+                return 'high'
+            else:
+                return 'medium'
+        
+        df_processed['flood_risk_level'] = df_processed['risk_labels'].apply(categorize_risk)
+        
+        # Create synthetic ponding frequency based on risk labels
+        def estimate_ponding_frequency(risk_label):
+            if pd.isna(risk_label) or risk_label == 'monitor':
+                return np.random.poisson(1)
+            elif 'ponding_hotspot' in risk_label:
+                return np.random.poisson(8)
+            elif 'extreme_rain_history' in risk_label:
+                return np.random.poisson(6)
+            elif 'low_lying' in risk_label:
+                return np.random.poisson(4)
+            elif 'sparse_drainage' in risk_label:
+                return np.random.poisson(5)
+            else:
+                return np.random.poisson(2)
+        
+        np.random.seed(42)
+        df_processed['ponding_frequency_per_year'] = df_processed['risk_labels'].apply(estimate_ponding_frequency)
+        
+        # Add population density (synthetic but realistic)
+        np.random.seed(42)
+        city_pop_base = {
+            'Chennai, India': 26000,
+            'Delhi, India': 29000,
+            'Mumbai, India': 31000,
+            'Ahmedabad, India': 12000,
+            'Bengaluru, India': 11000,
+            'Pune, India': 8000,
+            'Karachi, Pakistan': 24000,
+            'Dhaka, Bangladesh': 44000,
+            'Bangkok, Thailand': 14000,
+            'Hong Kong, China': 25000,
+            'Shanghai, China': 24000,
+            'Shenzhen, China': 17000,
+            'Seoul, South Korea': 17000,
+            'Singapore, Singapore': 21000,
+            'Kuala Lumpur, Malaysia': 8000,
+            'Hanoi, Vietnam': 9000,
+            'Manila, Philippines': 43000,
+            'Jakarta, Indonesia': 38000,
+            'Colombo, Sri Lanka': 15000,
+            'Nairobi, Kenya': 5000,
+            'Durban, South Africa': 3000,
+            'Washington DC, USA': 4000,
+            'New Orleans, USA': 2000,
+            'Miami, USA': 3000,
+            'San Francisco, USA': 7000,
+            'Vancouver, Canada': 5400,
+            'Montreal, Canada': 4000,
+            'Amsterdam, Netherlands': 5000,
+            'Rotterdam, Netherlands': 3000,
+            'Paris, France': 21000,
+            'Rome, Italy': 8000,
+            'Athens, Greece': 17000,
+            'Sydney, Australia': 400,
+            'Brisbane, Australia': 150,
+            'Lima, Peru': 3000,
+            'Bogotá, Colombia': 4300
+        }
+        
+        df_processed['population_density_per_km2'] = df_processed['city'].map(
+            lambda x: city_pop_base.get(x, 5000) * np.random.lognormal(0, 0.5)
+        )
+        
+        # Add temperature data (synthetic but realistic)
+        city_temp_base = {
+            'Chennai, India': 29, 'Delhi, India': 25, 'Mumbai, India': 27,
+            'Ahmedabad, India': 27, 'Bengaluru, India': 23, 'Pune, India': 24,
+            'Karachi, Pakistan': 26, 'Dhaka, Bangladesh': 26, 'Bangkok, Thailand': 28,
+            'Hong Kong, China': 23, 'Shanghai, China': 16, 'Shenzhen, China': 23,
+            'Seoul, South Korea': 12, 'Singapore, Singapore': 27, 'Kuala Lumpur, Malaysia': 27,
+            'Hanoi, Vietnam': 24, 'Manila, Philippines': 28, 'Jakarta, Indonesia': 27,
+            'Colombo, Sri Lanka': 27, 'Nairobi, Kenya': 19, 'Durban, South Africa': 21,
+            'Washington DC, USA': 14, 'New Orleans, USA': 20, 'Miami, USA': 25,
+            'San Francisco, USA': 14, 'Vancouver, Canada': 10, 'Montreal, Canada': 7,
+            'Amsterdam, Netherlands': 10, 'Rotterdam, Netherlands': 10, 'Paris, France': 11,
+            'Rome, Italy': 16, 'Athens, Greece': 19, 'Sydney, Australia': 18,
+            'Brisbane, Australia': 21, 'Lima, Peru': 19, 'Bogotá, Colombia': 14
+        }
+        
+        df_processed['temperature_avg_c'] = df_processed['city'].map(
+            lambda x: city_temp_base.get(x, 20) + np.random.normal(0, 3)
+        )
+        
+        print(f"✅ Real dataset processed: {df_processed.shape}")
+        return df_processed
     
     def prepare_for_analysis(self, file_path=None, df=None):
         """

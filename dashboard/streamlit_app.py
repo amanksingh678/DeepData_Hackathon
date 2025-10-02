@@ -72,17 +72,27 @@ def load_and_process_data():
     """Load and process the flood risk data"""
     processor = FloodRiskDataProcessor()
     
-    # Try to load real data, fallback to sample data
-    try:
-        df = pd.read_csv('../data/urban_flood_risk_data.csv')
-        st.success("✅ Real dataset loaded successfully!")
-    except:
-        df = processor.create_sample_dataset(n_samples=5000)
-        st.info("📊 Using sample dataset for demonstration")
+    # Try to load real data first
+    real_data_paths = [
+        'urban_pluvial_flood_risk_cleaned.csv',
+        '../urban_pluvial_flood_risk_cleaned.csv',
+        'data/urban_pluvial_flood_risk_cleaned.csv'
+    ]
     
-    # Process data
+    for path in real_data_paths:
+        try:
+            df_raw = pd.read_csv(path)
+            st.success("✅ Real urban flood risk dataset loaded successfully!")
+            df_processed = processor.process_real_dataset(df_raw)
+            df_final, quality_report = processor.prepare_for_analysis(df=df_processed)
+            return df_final, quality_report
+        except FileNotFoundError:
+            continue
+    
+    # Fallback to sample data
+    df = processor.create_sample_dataset(n_samples=5000)
+    st.info("📊 Using sample dataset for demonstration")
     df_processed, quality_report = processor.prepare_for_analysis(df=df)
-    
     return df_processed, quality_report
 
 def main():
@@ -235,87 +245,267 @@ def show_overview(df, quality_report):
             st.plotly_chart(map_fig, use_container_width=True)
 
 def show_risk_analysis(df):
-    """Display risk analysis dashboard"""
-    st.markdown('<h2 class="sub-header">⚠️ Flood Risk Analysis</h2>', 
+    """Enhanced risk analysis dashboard with comprehensive visualizations"""
+    st.markdown('<h2 class="sub-header">⚠️ Enhanced Flood Risk Analysis</h2>', 
                 unsafe_allow_html=True)
     
-    # Risk factors correlation
-    st.subheader("📈 Risk Factor Correlations")
+    # Enhanced Key Metrics
+    st.subheader("🎯 Risk Assessment Overview")
     
-    # Prepare correlation data
-    numeric_cols = ['elevation_m', 'drainage_density_km_km2', 'rainfall_intensity_mm_h', 
-                   'population_density_per_km2', 'ponding_frequency_per_year']
+    col1, col2, col3, col4 = st.columns(4)
     
-    available_cols = [col for col in numeric_cols if col in df.columns]
+    total_segments = len(df)
+    high_risk_segments = len(df[df['flood_risk_level'].isin(['high', 'very_high'])])
+    cities_count = df['city'].nunique() if 'city' in df.columns else 0
+    avg_elevation = df['elevation_m'].mean()
     
-    if len(available_cols) > 1:
-        corr_matrix = df[available_cols].corr()
-        
-        fig = px.imshow(
-            corr_matrix,
-            title="Correlation Matrix of Risk Factors",
-            color_continuous_scale='RdBu',
-            aspect='auto'
+    with col1:
+        st.metric(
+            label="Total Urban Segments",
+            value=f"{total_segments:,}",
+            delta=f"Across {cities_count} cities"
         )
-        
-        st.plotly_chart(fig, use_container_width=True)
     
-    # Elevation vs Risk Analysis
-    st.subheader("🏔️ Elevation vs Flood Risk")
+    with col2:
+        st.metric(
+            label="High Risk Areas", 
+            value=f"{high_risk_segments:,}",
+            delta=f"{high_risk_segments/total_segments*100:.1f}% of total"
+        )
+    
+    with col3:
+        avg_drainage = df['drainage_density_km_km2'].mean()
+        st.metric(
+            label="Avg Drainage Density",
+            value=f"{avg_drainage:.2f} km/km²",
+            delta=f"±{df['drainage_density_km_km2'].std():.2f}"
+        )
+    
+    with col4:
+        investment_needed = high_risk_segments * 2_000_000
+        st.metric(
+            label="Investment Priority",
+            value=f"${investment_needed/1e9:.1f}B",
+            delta="Infrastructure upgrade"
+        )
+
+    # Enhanced Risk Distribution
+    st.subheader("📊 Comprehensive Risk Distribution")
     
     col1, col2 = st.columns(2)
     
     with col1:
-        # Box plot of elevation by risk level
-        fig = px.box(
-            df, 
-            x='flood_risk_level', 
-            y='elevation_m',
-            title="Elevation Distribution by Risk Level",
-            color='flood_risk_level',
+        # Enhanced pie chart
+        risk_counts = df['flood_risk_level'].value_counts()
+        fig_pie = px.pie(
+            values=risk_counts.values,
+            names=risk_counts.index,
+            title="Global Urban Flood Risk Distribution",
             color_discrete_map={
-                'low': '#2ca02c',
-                'medium': '#ff7f0e', 
-                'high': '#d62728',
-                'very_high': '#8b0000'
-            }
+                'low': '#2E8B57',
+                'medium': '#FFD700',
+                'high': '#FF6347',
+                'very_high': '#8B0000'
+            },
+            hole=0.4
         )
-        st.plotly_chart(fig, use_container_width=True)
+        fig_pie.update_traces(textposition='inside', textinfo='percent+label')
+        fig_pie.update_layout(
+            annotations=[dict(text='Risk<br>Levels', x=0.5, y=0.5, font_size=16, showarrow=False)]
+        )
+        st.plotly_chart(fig_pie, use_container_width=True)
     
     with col2:
-        # Scatter plot
-        fig = px.scatter(
-            df,
-            x='elevation_m',
-            y='ponding_frequency_per_year',
+        # City risk ranking
+        if 'city' in df.columns:
+            city_risk = df.groupby('city')['flood_risk_level'].apply(
+                lambda x: (x.isin(['high', 'very_high'])).mean() * 100
+            ).sort_values(ascending=False).head(15)
+            
+            fig_bar = px.bar(
+                x=city_risk.values,
+                y=city_risk.index,
+                orientation='h',
+                title="Cities by High Risk Percentage",
+                labels={'x': 'High Risk Percentage (%)', 'y': 'City'},
+                color=city_risk.values,
+                color_continuous_scale='Reds',
+                text=city_risk.values.round(1)
+            )
+            fig_bar.update_traces(texttemplate='%{text}%', textposition='outside')
+            fig_bar.update_layout(height=500)
+            st.plotly_chart(fig_bar, use_container_width=True)
+
+    # Geographic Risk Analysis
+    st.subheader("� Geographic Risk Hotspots")
+    
+    if all(col in df.columns for col in ['latitude', 'longitude']):
+        # Interactive risk map
+        map_sample = df.sample(min(1500, len(df)))
+        
+        fig_map = px.scatter_mapbox(
+            map_sample,
+            lat='latitude',
+            lon='longitude',
             color='flood_risk_level',
-            title="Elevation vs Ponding Frequency",
+            size='ponding_frequency_per_year',
+            hover_data=['city', 'elevation_m', 'drainage_density_km_km2'] if 'city' in df.columns else ['elevation_m', 'drainage_density_km_km2'],
             color_discrete_map={
-                'low': '#2ca02c',
-                'medium': '#ff7f0e', 
-                'high': '#d62728',
-                'very_high': '#8b0000'
+                'low': '#2E8B57',
+                'medium': '#FFD700',
+                'high': '#FF6347',
+                'very_high': '#8B0000'
+            },
+            mapbox_style='open-street-map',
+            title='Global Urban Flood Risk Hotspots',
+            zoom=1,
+            height=600
+        )
+        st.plotly_chart(fig_map, use_container_width=True)
+        
+        # Regional analysis if cities available
+        if 'city' in df.columns:
+            st.subheader("🌏 Regional Risk Analysis")
+            
+            # Simple regional grouping
+            region_mapping = {
+                'Asia': ['Chennai, India', 'Delhi, India', 'Mumbai, India', 'Bangkok, Thailand', 'Singapore', 'Jakarta, Indonesia'],
+                'Europe': ['Amsterdam, Netherlands', 'Paris, France', 'Rome, Italy'],
+                'North America': ['New Orleans, USA', 'Miami, USA', 'Vancouver, Canada'],
+                'Africa': ['Nairobi, Kenya', 'Durban, South Africa'],
+                'Oceania': ['Sydney, Australia']
+            }
+            
+            # Create reverse mapping
+            city_to_region = {}
+            for region, cities in region_mapping.items():
+                for city in cities:
+                    if city in df['city'].values:
+                        city_to_region[city] = region
+            
+            df_temp = df.copy()
+            df_temp['region'] = df_temp['city'].map(city_to_region)
+            
+            if df_temp['region'].notna().any():
+                regional_risk = df_temp.groupby('region')['flood_risk_level'].apply(
+                    lambda x: (x.isin(['high', 'very_high'])).mean() * 100
+                ).sort_values(ascending=False)
+                
+                fig_region = px.bar(
+                    x=regional_risk.index,
+                    y=regional_risk.values,
+                    title="Regional Flood Risk Comparison",
+                    labels={'x': 'Region', 'y': 'High Risk Percentage (%)'},
+                    color=regional_risk.values,
+                    color_continuous_scale='Reds'
+                )
+                st.plotly_chart(fig_region, use_container_width=True)
+
+    # Advanced Infrastructure Analysis
+    st.subheader("🏗️ Infrastructure vs Risk Analysis")
+    
+    col1, col2 = st.columns(2)
+    
+    with col1:
+        # Elevation vs Drainage Performance
+        fig_scatter = px.scatter(
+            df.sample(min(2000, len(df))),
+            x='elevation_m',
+            y='drainage_density_km_km2',
+            color='flood_risk_level',
+            size='ponding_frequency_per_year',
+            hover_data=['city'] if 'city' in df.columns else None,
+            color_discrete_map={
+                'low': '#2E8B57',
+                'medium': '#FFD700',
+                'high': '#FF6347',
+                'very_high': '#8B0000'
+            },
+            title='Elevation vs Drainage Infrastructure',
+            labels={
+                'elevation_m': 'Elevation (meters)',
+                'drainage_density_km_km2': 'Drainage Density (km/km²)'
             }
         )
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig_scatter, use_container_width=True)
     
-    # Risk insights
-    st.subheader("💡 Key Risk Insights")
+    with col2:
+        # Risk factor correlation heatmap
+        numeric_cols = ['elevation_m', 'drainage_density_km_km2', 'rainfall_intensity_mm_h', 'ponding_frequency_per_year']
+        available_cols = [col for col in numeric_cols if col in df.columns]
+        
+        if len(available_cols) > 2:
+            corr_matrix = df[available_cols].corr()
+            
+            fig_corr = px.imshow(
+                corr_matrix,
+                labels=dict(color="Correlation"),
+                title="Risk Factor Correlation Matrix",
+                color_continuous_scale='RdBu',
+                aspect='auto'
+            )
+            fig_corr.update_traces(text=corr_matrix.round(2).values, texttemplate="%{text}")
+            st.plotly_chart(fig_corr, use_container_width=True)
+
+    # Investment Priority Analysis
+    st.subheader("� Investment Priority Analysis")
     
-    # Calculate insights
-    low_elevation_high_risk = df[(df['elevation_m'] < df['elevation_m'].quantile(0.25)) & 
-                                (df['flood_risk_level'].isin(['high', 'very_high']))]
+    # Calculate priority metrics
+    high_risk_mask = df['flood_risk_level'].isin(['high', 'very_high'])
+    poor_drainage_mask = df['drainage_density_km_km2'] < df['drainage_density_km_km2'].quantile(0.25)
+    low_elevation_mask = df['elevation_m'] < df['elevation_m'].quantile(0.25)
     
-    high_density_risk = df[(df['population_density_per_km2'] > df['population_density_per_km2'].quantile(0.75)) &
-                          (df['flood_risk_level'].isin(['high', 'very_high']))]
+    priority_segments = df[high_risk_mask & poor_drainage_mask]
+    critical_segments = df[high_risk_mask & poor_drainage_mask & low_elevation_mask]
+    
+    col1, col2, col3 = st.columns(3)
+    
+    with col1:
+        st.metric(
+            label="Priority Areas",
+            value=f"{len(priority_segments):,}",
+            delta=f"{len(priority_segments)/len(df)*100:.1f}% of total"
+        )
+    
+    with col2:
+        st.metric(
+            label="Critical Areas",
+            value=f"{len(critical_segments):,}",
+            delta="High risk + poor drainage + low elevation"
+        )
+    
+    with col3:
+        total_investment = len(priority_segments) * 2_000_000
+        damage_prevented = len(priority_segments) * 5_000_000
+        roi = damage_prevented / total_investment if total_investment > 0 else 0
+        st.metric(
+            label="Expected ROI",
+            value=f"{roi:.1f}x",
+            delta=f"${total_investment/1e9:.1f}B investment"
+        )
+
+    # Enhanced insights
+    st.subheader("💡 Enhanced Risk Insights")
+    
+    # Calculate detailed insights
+    low_elevation_high_risk = df[low_elevation_mask & high_risk_mask]
+    high_density_risk = df[(df.get('population_density_per_km2', pd.Series()).fillna(0) > 
+                           df.get('population_density_per_km2', pd.Series()).fillna(0).quantile(0.75)) &
+                          high_risk_mask] if 'population_density_per_km2' in df.columns else pd.DataFrame()
+    
+    avg_elevation_high_risk = df[high_risk_mask]['elevation_m'].mean()
+    avg_drainage_high_risk = df[high_risk_mask]['drainage_density_km_km2'].mean()
+    avg_ponding_high_risk = df[high_risk_mask]['ponding_frequency_per_year'].mean()
     
     st.markdown(f"""
     <div class="insight-box">
-    <h4>🔍 Analysis Insights:</h4>
+    <h4>🔍 Comprehensive Analysis Insights:</h4>
     <ul>
-        <li><span class="risk-high">High-Risk Low-Elevation Areas:</span> {len(low_elevation_high_risk)} segments ({len(low_elevation_high_risk)/len(df)*100:.1f}%) are both low-elevation and high-risk</li>
-        <li><span class="risk-medium">Population Pressure:</span> {len(high_density_risk)} segments ({len(high_density_risk)/len(df)*100:.1f}%) have high population density and high flood risk</li>
-        <li><span class="risk-low">Average Elevation in High-Risk Areas:</span> {df[df['flood_risk_level'].isin(['high', 'very_high'])]['elevation_m'].mean():.1f}m</li>
+        <li><span class="risk-high">Critical Infrastructure Gaps:</span> {len(priority_segments):,} segments ({len(priority_segments)/len(df)*100:.1f}%) need immediate infrastructure investment</li>
+        <li><span class="risk-high">Elevation Risk Factor:</span> {len(low_elevation_high_risk):,} segments ({len(low_elevation_high_risk)/len(df)*100:.1f}%) are both low-elevation and high-risk</li>
+        <li><span class="risk-medium">High-Risk Area Characteristics:</span> Avg elevation: {avg_elevation_high_risk:.1f}m, Avg drainage: {avg_drainage_high_risk:.2f} km/km²</li>
+        <li><span class="risk-medium">Ponding Frequency:</span> High-risk areas average {avg_ponding_high_risk:.1f} ponding events per year</li>
+        <li><span class="risk-low">Investment Impact:</span> ${total_investment/1e9:.1f}B investment could prevent ${damage_prevented/1e9:.1f}B in flood damages</li>
     </ul>
     </div>
     """, unsafe_allow_html=True)

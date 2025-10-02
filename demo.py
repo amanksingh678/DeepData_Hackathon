@@ -31,9 +31,9 @@ def main():
     visualizer = FloodRiskVisualizer()
     
     # Create sample dataset
-    print("🏗️ Creating sample dataset (5000 urban segments)...")
-    df = processor.create_sample_dataset(n_samples=5000)
-    print(f"✅ Dataset created: {df.shape[0]} segments across {df['city'].nunique()} cities")
+    print("🏗️ Loading urban flood risk dataset...")
+    df = processor.load_and_validate_data()
+    print(f"✅ Dataset loaded: {df.shape[0]} segments across {df['city'].nunique()} cities")
     print()
     
     # Data quality assessment
