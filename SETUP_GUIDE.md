@@ -3,6 +3,7 @@
 ## Quick Start Guide
 
 ### 1. Prerequisites
+
 - Python 3.8 or higher
 - Git (for cloning the repository)
 - Kaggle account (for dataset download)
@@ -10,17 +11,20 @@
 ### 2. Installation Steps
 
 #### Step 1: Clone/Download the Project
+
 ```bash
 git clone <your-repository-url>
 cd urban_flood_analysis
 ```
 
 #### Step 2: Install Dependencies
+
 ```bash
 pip install -r requirements.txt
 ```
 
 #### Step 3: Download Dataset (Optional)
+
 - Go to: https://www.kaggle.com/datasets/pratyushpuri/urban-flood-risk-data-global-city-analysis-2025
 - Download the dataset
 - Place the CSV file in the `data/` directory as `urban_flood_risk_data.csv`
@@ -30,11 +34,13 @@ pip install -r requirements.txt
 #### Step 4: Run the Analysis
 
 ##### Option A: Jupyter Notebook Analysis
+
 ```bash
 jupyter notebook notebooks/01_data_exploration.ipynb
 ```
 
 ##### Option B: Interactive Dashboard
+
 ```bash
 streamlit run dashboard/streamlit_app.py
 ```
@@ -64,23 +70,27 @@ urban_flood_analysis/
 ## Key Features
 
 ### 🔍 Comprehensive EDA Analysis
+
 - **Data Quality Assessment**: Missing values, outliers, duplicates analysis
 - **Feature Engineering**: Risk scores, categorical variables, derived metrics
 - **Statistical Analysis**: Correlations, distributions, significance testing
 
 ### 📊 Advanced Visualizations
+
 - **Risk Distribution Analysis**: By city, land use, elevation categories
 - **Infrastructure Performance**: Drainage density vs ponding frequency
 - **Geographic Mapping**: Risk hotspots visualization (if coordinates available)
 - **City Comparisons**: Multi-dimensional performance analysis
 
 ### 🎛️ Interactive Dashboard
+
 - **Real-time Filtering**: By city, risk level, and other parameters
 - **Policy Simulation**: Impact modeling for infrastructure improvements
 - **Dynamic Visualizations**: Plotly-based interactive charts
 - **Export Capabilities**: Download insights and visualizations
 
 ### 🎯 Research Questions Addressed
+
 1. Elevation vs flood risk correlation across cities
 2. Drainage infrastructure effectiveness analysis
 3. Land use vulnerability patterns
@@ -95,6 +105,7 @@ urban_flood_analysis/
 ## Usage Examples
 
 ### Running the Complete Analysis Pipeline
+
 ```python
 from src.data_processing import FloodRiskDataProcessor
 from src.visualization import FloodRiskVisualizer
@@ -113,6 +124,7 @@ visualizer.plot_elevation_risk_analysis(df)
 ```
 
 ### Creating Custom Analysis
+
 ```python
 # Custom risk analysis
 high_risk_areas = df[df['flood_risk_level'].isin(['high', 'very_high'])]
@@ -131,6 +143,7 @@ insights = {
 ### Common Issues
 
 #### 1. Module Import Errors
+
 ```bash
 # Make sure you're in the project directory
 cd urban_flood_analysis
@@ -140,10 +153,12 @@ pip install -r requirements.txt
 ```
 
 #### 2. Dataset Not Found
+
 - The application will automatically generate sample data
 - To use real data, download from Kaggle and place in `data/` directory
 
 #### 3. Dashboard Not Loading
+
 ```bash
 # Check if streamlit is installed
 pip install streamlit
@@ -153,6 +168,7 @@ python -m streamlit run dashboard/streamlit_app.py
 ```
 
 #### 4. Visualization Issues
+
 ```bash
 # Install additional plotting dependencies
 pip install plotly matplotlib seaborn
@@ -161,16 +177,19 @@ pip install plotly matplotlib seaborn
 ## Customization
 
 ### Adding New Visualizations
+
 1. Create new functions in `src/visualization.py`
 2. Import and use in notebooks or dashboard
 3. Follow the existing pattern for consistency
 
 ### Extending Analysis
+
 1. Add new research questions to `reports/research_questions.md`
 2. Implement analysis in Jupyter notebooks
 3. Create corresponding visualizations
 
 ### Modifying Dashboard
+
 1. Edit `dashboard/streamlit_app.py`
 2. Add new pages/sections as needed
 3. Update filters and controls
@@ -178,11 +197,13 @@ pip install plotly matplotlib seaborn
 ## Performance Optimization
 
 ### For Large Datasets
+
 - Use data sampling for initial exploration
 - Implement data chunking for processing
 - Cache processed results using `@st.cache_data`
 
 ### Memory Management
+
 - Process data in batches
 - Use appropriate data types (categories for strings)
 - Clear unused variables with `del`
@@ -190,12 +211,14 @@ pip install plotly matplotlib seaborn
 ## Contributing
 
 ### Code Style
+
 - Follow PEP 8 guidelines
 - Use meaningful variable names
 - Add docstrings to functions
 - Comment complex logic
 
 ### Testing
+
 - Test with sample data first
 - Validate visualizations manually
 - Check dashboard functionality
@@ -203,15 +226,18 @@ pip install plotly matplotlib seaborn
 ## Resources
 
 ### Documentation
+
 - [Pandas Documentation](https://pandas.pydata.org/docs/)
 - [Plotly Documentation](https://plotly.com/python/)
 - [Streamlit Documentation](https://docs.streamlit.io/)
 
 ### Dataset Information
+
 - Original Dataset: [Kaggle Urban Flood Risk Data](https://www.kaggle.com/datasets/pratyushpuri/urban-flood-risk-data-global-city-analysis-2025)
 - Data Dictionary: See notebook analysis for column descriptions
 
 ### Related Research
+
 - Urban flood risk assessment methodologies
 - Climate change impact on urban drainage
 - Infrastructure resilience planning
@@ -228,6 +254,7 @@ This project is designed for educational and research purposes. When using this 
 ## Support
 
 For questions or issues:
+
 1. Check the troubleshooting section above
 2. Review the documentation in the notebooks
 3. Examine the code comments for guidance
@@ -236,6 +263,7 @@ For questions or issues:
 ## Next Steps
 
 After completing the basic analysis:
+
 1. **Extend to more cities** with additional data sources
 2. **Integrate real-time data** from weather services
 3. **Develop predictive models** for early warning systems

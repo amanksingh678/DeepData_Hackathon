@@ -1,10 +1,13 @@
 # Urban Pluvial Flood Risk Analysis
+
 ## Global City Mitigation Strategies
 
 ### Project Overview
+
 This project analyzes urban pluvial (rainfall-driven) flood risk data from global cities to develop data-driven mitigation strategies for urban planners, civil engineers, and municipal agencies.
 
 ### Objectives
+
 - Perform comprehensive EDA to understand flood risk patterns
 - Develop 10+ targeted research questions
 - Generate actionable insights for flood mitigation
@@ -12,6 +15,7 @@ This project analyzes urban pluvial (rainfall-driven) flood risk data from globa
 - Present policy recommendations to policymakers
 
 ### Project Structure
+
 ```
 urban_flood_analysis/
 ├── data/                          # Raw and processed datasets
@@ -30,6 +34,7 @@ urban_flood_analysis/
 ```
 
 ### Key Research Areas
+
 1. Elevation vs Flood Risk Correlation
 2. Drainage Density Impact Analysis
 3. Land Use Pattern Effects
@@ -40,11 +45,13 @@ urban_flood_analysis/
 8. Ponding Hotspot Identification
 
 ### Tools and Libraries
+
 - **Analysis**: pandas, numpy, scipy
 - **Visualization**: matplotlib, seaborn, plotly, folium
 - **Dashboard**: streamlit, dash
 - **Geospatial**: geopandas (if geographic data available)
 
 ### Dataset
+
 Source: Kaggle - Urban Flood Risk Data Global City Analysis 2025
 URL: https://www.kaggle.com/datasets/pratyushpuri/urban-flood-risk-data-global-city-analysis-2025
